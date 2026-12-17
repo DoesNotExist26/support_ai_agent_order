@@ -2,10 +2,15 @@
 """Deterministic LangGraph evals – 20 scenarios, no live Gemini required."""
 from __future__ import annotations
 import asyncio
+import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+# Evaluations must be deterministic and must never make a provider API call.
+os.environ["GEMINI_API_KEY"] = ""
+os.environ["GOOGLE_API_KEY"] = ""
 
 from langchain_core.messages import HumanMessage, AIMessage
 from app.agent.graph import build_graph

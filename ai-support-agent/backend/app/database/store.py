@@ -193,6 +193,34 @@ def add_booking(booking: dict) -> dict:
             for existing in state["bookings"]:
                 if existing.get("conversation_id") == cid:
                     return existing
+            visit_date = booking.get("visit_date")
+            window = booking.get("time_window")
+            technician = booking.get("assigned_technician")
+            occupied = 0
+            for existing in state["bookings"]:
+                if existing.get("visit_date") == visit_date and existing.get("time_window") == window:
+                    if existing.get("assigned_technician") == technician:
+                        occupied += 1
+            try:
+                from app.tools.order_lookup import load_orders
+                from app.tools.booking import WINDOWS
+
+                normalized_window = WINDOWS.get((window or "").strip().lower())
+                for order in load_orders():
+                    if order.normalized_status not in ("scheduled", "in-progress"):
+                        continue
+                    if order.normalized_scheduled_date != visit_date:
+                        continue
+                    if WINDOWS.get((order.time_window or "").strip().lower()) != normalized_window:
+                        continue
+                    if technician and technician.lower().startswith((order.technician or "").lower()):
+                        occupied += 1
+                    elif order.technician and (order.technician.lower() in (technician or "").lower()):
+                        occupied += 1
+            except Exception as exc:
+                raise RuntimeError("Availability source could not be read safely") from exc
+            if occupied >= 2:
+                raise RuntimeError("Selected technician slot is fully booked")
             record = {
                 **booking,
                 "id": f"bk-{len(state['bookings'])+1}",

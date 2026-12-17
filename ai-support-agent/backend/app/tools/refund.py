@@ -9,6 +9,8 @@ def evaluate_refund(
     order: dict | None,
     requested_amount: float | None,
     same_fault_returned: bool,
+    eligible_paid_amount: float | None = None,
+    excluded_fee_requested: bool = False,
     today: str = "2026-12-01",
 ) -> dict:
     if not order:
@@ -27,6 +29,23 @@ def evaluate_refund(
         return {
             "kind": "missing",
             "fields": ["confirmation that the same fault returned"],
+        }
+
+    if excluded_fee_requested:
+        return {
+            "kind": "escalate",
+            "reason": "Diagnostic, travel, and same-day fees are not refundable.",
+        }
+
+    if eligible_paid_amount is None:
+        return {
+            "kind": "escalate",
+            "reason": "The eligible repair amount cannot be established safely from the order.",
+        }
+    if requested_amount > eligible_paid_amount:
+        return {
+            "kind": "escalate",
+            "reason": "Requested refund exceeds the eligible repair amount.",
         }
 
     completed_date = order.get("normalized_scheduled_date")

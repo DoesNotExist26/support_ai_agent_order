@@ -66,7 +66,7 @@ def _handoff_reply(urgent: bool = False) -> str:
 def safety_node(state: AgentState) -> dict:
     text = _last_customer_text(state["messages"]).lower()
 
-    if re.search(r"\b(gas leak|smell gas|smelling gas)\b", text):
+    if re.search(r"\b(gas\s+(?:leak|leaking)|smell(?:ing)?(?:\s+of)?\s+gas)\b", text):
         return {
             "reply": (
                 "If you smell gas, leave the building immediately and call 911 from outside. "
@@ -101,7 +101,7 @@ def safety_node(state: AgentState) -> dict:
             "escalated": True,
         }
 
-    if re.search(r"\b(water leaking|leaking water|flood)\b", text):
+    if re.search(r"\b(water\s+(?:is\s+)?leaking|leaking\s+(?:water|from)|(?:water\s+)?leak|flood)\b", text):
         return {
             "reply": (
                 "If it is safe to do so, turn off the water supply valve to the appliance. "
@@ -450,6 +450,8 @@ def refund_node(state: AgentState) -> dict:
         re.I,
     )
     standalone_last4 = re.search(r"(?:^|\n)\s*(\d{4})\s*(?:$|\n)", all_text)
+    # The privacy policy permits email only when the order has no phone on file.
+    # lookup_order enforces this against the source record.
     factor = (
         (last4_match.group(1) if last4_match else None)
         or (standalone_last4.group(1) if standalone_last4 else None)
@@ -489,8 +491,34 @@ def refund_node(state: AgentState) -> dict:
         re.I,
     )
     requested_amount = float(amount_match.group(1)) if amount_match else None
-    same_fault_returned = bool(re.search(
-        r"\b(same fault|same issue|fault returned|issue returned|came back|recurr(?:ed|ing))\b",
+    negated_confirmation = bool(re.search(
+        r"\b(?:same\s+(?:fault|issue)\s+(?:has\s+)?not\s+returned|"
+        r"(?:fault|issue)\s+(?:has\s+)?not\s+(?:returned|come\s+back)|"
+        r"did\s+not\s+(?:come|return)\s+back|has\s+not\s+recurr(?:ed|ing))\b",
+        all_text,
+        re.I,
+    ))
+    positive_confirmation = bool(re.search(
+        r"\b(?:same\s+(?:fault|issue)\s+(?:has\s+)?returned|"
+        r"(?:fault|issue)\s+(?:has\s+)?returned|came\s+back|recurr(?:ed|ing))\b",
+        all_text,
+        re.I,
+    ))
+    same_fault_returned = positive_confirmation and not negated_confirmation
+
+    eligible_paid_amount = None
+    raw_amount = lookup["order"].get("total_amount") or ""
+    amount_text = re.sub(r"[,$]", "", raw_amount).strip()
+    try:
+        parsed_amount = float(amount_text)
+    except (TypeError, ValueError):
+        parsed_amount = None
+    notes = (lookup["order"].get("notes") or "").lower()
+    if parsed_amount is not None and "labour only" in notes:
+        eligible_paid_amount = parsed_amount
+
+    excluded_fee_requested = bool(re.search(
+        r"\b(diagnostic\s+(?:fee|charge)|travel\s+(?:fee|charge)|same[- ]day\s+(?:fee|surcharge))\b",
         all_text,
         re.I,
     ))
@@ -499,6 +527,8 @@ def refund_node(state: AgentState) -> dict:
         order=lookup["order"],
         requested_amount=requested_amount,
         same_fault_returned=same_fault_returned,
+        eligible_paid_amount=eligible_paid_amount,
+        excluded_fee_requested=excluded_fee_requested,
         today=TODAY,
     )
     if result["kind"] == "missing":

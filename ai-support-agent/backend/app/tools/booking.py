@@ -15,6 +15,21 @@ ZONE_A = {"harlow bay central", "eastgate", "marlow heights"}
 ZONE_B = {"pinecrest", "old harbor", "fenwick"}
 OUT_OF_AREA = {"dunmore", "ashby"}
 UNSUPPORTED = {"gas", "commercial", "hvac", "tv", "television", "countertop", "vellmar", "osterby"}
+SUPPORTED_APPLIANCES = {
+    "washing machine",
+    "washer",
+    "tumble dryer",
+    "dryer",
+    "dishwasher",
+    "refrigerator",
+    "fridge",
+    "freezer",
+    "electric oven",
+    "oven",
+    "electric cooktop",
+    "cooktop",
+    "built-in microwave",
+}
 HOLIDAY_CLOSURES = {
     (2026, 12, 24), (2026, 12, 25), (2026, 12, 26), (2026, 12, 27), (2027, 1, 1),
 }
@@ -46,8 +61,15 @@ def _detect_zone(address: str) -> Optional[str]:
 
 
 def _is_supported(appliance: str, brand: str) -> bool:
-    text = f"{appliance} {brand}".lower()
-    return not any(b in text for b in UNSUPPORTED)
+    appliance_text = (appliance or "").strip().lower()
+    brand_text = (brand or "").strip().lower()
+    if appliance_text not in SUPPORTED_APPLIANCES:
+        return False
+    if any(word in f"{appliance_text} {brand_text}" for word in UNSUPPORTED):
+        return False
+    if "vellmar" in brand_text or "osterby" in brand_text:
+        return False
+    return True
 
 
 def _matches(tech_apps: set, appliance: str) -> bool:
@@ -173,7 +195,7 @@ def validate_booking(
         from app.tools.order_lookup import load_orders
 
         known_open_date = any(
-            order.normalized_status == "scheduled"
+            order.normalized_status in ("scheduled", "in-progress")
             and order.normalized_scheduled_date == visit_date.strip()
             for order in load_orders()
         )
@@ -200,17 +222,27 @@ def validate_booking(
         from app.tools.order_lookup import load_orders
 
         for order in load_orders():
-            if order.normalized_status != "scheduled":
+            if order.normalized_status not in ("scheduled", "in-progress"):
                 continue
             if order.normalized_scheduled_date != visit_date.strip():
                 continue
             source_window = _normalise_window(order.time_window)
             if source_window != window:
                 continue
+            source_technician = (order.technician or "").strip()
+            assigned_technician = next(
+                (
+                    tech["name"]
+                    for tech in eligible
+                    if source_technician.lower() in tech["name"].lower()
+                    or tech["name"].lower().startswith(source_technician.lower())
+                ),
+                source_technician,
+            )
             capacity_records.append({
                 "visit_date": order.normalized_scheduled_date,
                 "time_window": source_window,
-                "assigned_technician": order.technician,
+                "assigned_technician": assigned_technician,
             })
     except Exception:
         # Capacity cannot be established safely if source orders cannot be read.

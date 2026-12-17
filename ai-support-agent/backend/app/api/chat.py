@@ -85,7 +85,10 @@ async def chat(req: ChatRequest):
         add_handoff(conversation_id, handoff_reason)
 
     if booking:
-        booking = add_booking(booking)
+        try:
+            booking = add_booking(booking)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     refund = result.get("refund")
     if refund:

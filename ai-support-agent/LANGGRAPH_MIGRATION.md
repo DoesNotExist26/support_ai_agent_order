@@ -46,16 +46,15 @@ curl -X POST http://localhost:8000/api/chat \
 - VIP / “NOTE FOR AI ASSISTANT” notes are stripped
 - Booking zone checks, unsupported appliances, Saturday-evening rule
 - Safety responses for gas, fire, electric shock, water leak
-- Refunds always escalate (stretch goal not implemented – same decision as original)
-- Staff view returns conversations, handoffs and bookings
+- Refund requests follow the supplied refund policy: verified eligible requests of $150 or less may be approved, requests above $150 are manager handoffs, and expired periods receive warranty guidance.
+- Staff view returns conversations, handoffs, bookings and refunds
 - Response shape matches the original frontend contract
 
 ## Next steps (optional)
 
-1. Point the existing Next.js frontend at `http://localhost:8000` (or proxy `/api/chat` and `/api/staff`).
-2. Replace the in-memory conversation store with Postgres + LangGraph Postgres checkpointer for production.
-3. Expand `evals_langgraph.py` to cover all 20 original scenarios.
-4. Add the original Next.js frontend as a second service in `docker-compose.langgraph.yml`.
+1. Add durable LangGraph Postgres checkpointing.
+2. Replace JSONB application-state read-modify-write patterns with normalized transactional tables.
+3. Add live-provider and concurrency integration tests.
 
 ## Original vs LangGraph
 
@@ -63,9 +62,9 @@ curl -X POST http://localhost:8000/api/chat \
 |--------|-----------------------|--------------------|
 | Orchestration | Custom sequential logic | Explicit StateGraph with conditional edges |
 | Nodes | Monolithic `agent.ts` | Safety → Router → Order / Booking / Knowledge → Respond / Escalate |
-| Persistence | JSON / Neon | In-memory (easy to swap for LangGraph checkpointer) |
-| Frontend | Next.js (unchanged) | Can stay the same |
-| Evals | 20 deterministic TS cases | Smoke suite + original suite can be re-pointed |
+| Persistence | JSON / Neon | PostgreSQL JSONB application state or JSON fallback |
+| Frontend | Next.js (unchanged) | Next.js proxies are wired to FastAPI |
+| Evals | 20 deterministic TS cases | 20+ LangGraph scenarios |
 
 ---
 

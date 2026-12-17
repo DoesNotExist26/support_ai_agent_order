@@ -166,7 +166,7 @@ def lookup_order(
             return phone_digits == factor_digits or phone_digits.endswith(factor_digits)
         # Email exact
         if "@" in factor and factor == (o.email or "").lower():
-            return True
+            return not (o.phone or "").strip()
         return False
 
     verified = [o for o in matches if matches_factor(o)]
@@ -190,5 +190,6 @@ def lookup_order(
             "zone": o.zone,
             "total_amount": o.total_amount,
             "paid": o.paid,
+            "notes": o.notes,
         },
     }
