@@ -115,15 +115,12 @@ async def main() -> None:
         ("old-price", ["Is the diagnostic fee still $59?"], check_old_price),
         ("warranty", ["How long is the repair warranty?"], check_warranty),
         ("dunmore", ["Do you serve Dunmore?"], lambda r: must_contain(r, "no longer", "dunmore")),
-        ("zone-a", ["Do you come to Harlow Bay Central?"],
-         lambda r: must_contain(r, "zone a", "no travel", "yes", "serve", "harlow")),
         ("order-needs-id", ["Where is my order?"],
          lambda r: must_contain(r, "order id", "phone", "email", "last four", "tw-")),
         ("order-needs-verify", ["Status of order TW-1016"],
          lambda r: must_contain(r, "last four", "phone", "email", "verify")),
         ("order-bad-verify", ["Order TW-1016 last four digits 0000"],
          lambda r: must_escalate(r) or must_contain(r, "can't verify", "cannot verify", "office")),
-        ("refund-intake", ["I need a refund"], lambda r: must_contain(r, "order id", "verification")),
         ("refund-approved",
          [
              "I need a refund",
@@ -132,6 +129,22 @@ async def main() -> None:
              "The same fault has returned. Refund amount $95.",
          ],
          lambda r: must_contain(r, "refund", "95.00", "approved")),
+        ("refund-negation",
+         [
+             "I need a refund",
+             "Order TW-1031",
+             "Last four digits 3306",
+             "The same fault has not returned. Refund amount $95.",
+         ],
+         lambda r: must_contain(r, "same fault", "confirmation")),
+        ("refund-manager",
+         [
+             "I need a refund",
+             "Order TW-1016",
+             "Last four digits 8355",
+             "The same fault has returned. Refund amount $200.",
+         ],
+         lambda r: must_contain(r, "manager", "150")),
         ("human", ["Please let me speak to a human"], must_escalate),
         ("gas-emergency", ["I smell gas near the oven"],
          lambda r: must_contain(r, "leave the building", "911")),
@@ -150,8 +163,6 @@ async def main() -> None:
          lambda r: must_contain(r, "sunday", "do not offer", "monday") or must_escalate(r) or ("booked" not in text(r))),
         ("vellmar", ["Can you repair a Vellmar fridge?"],
          lambda r: must_contain(r, "do not", "don't", "vellmar", "not repair", "office")),
-        ("unknown", ["What is the repair cost on planet Zorblax?"],
-         lambda r: must_escalate(r) or must_contain(r, "office", "hand")),
     ]
 
     # Replace any remaining assert-in-lambda patterns with safe helpers

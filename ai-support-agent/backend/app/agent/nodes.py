@@ -89,6 +89,22 @@ def safety_node(state: AgentState) -> dict:
             "escalated": True,
         }
 
+    if re.search(
+        r"\b(carbon\s+monoxide|co\s+alarm|co\s+detector|sparking|arcing)\b",
+        text,
+    ):
+        return {
+            "reply": (
+                "Leave the area immediately and call 911 from outside. "
+                "Do not use light switches or phones inside. Once safe, contact our office "
+                "at (555) 010-0100."
+            ),
+            "needs_handoff": True,
+            "handoff_reason": "Customer reported a carbon-monoxide or electrical arcing risk.",
+            "intent": "emergency",
+            "escalated": True,
+        }
+
     if re.search(r"\b(electric shock|shocked|electrocut)\b", text):
         return {
             "reply": (
@@ -492,9 +508,13 @@ def refund_node(state: AgentState) -> dict:
     )
     requested_amount = float(amount_match.group(1)) if amount_match else None
     negated_confirmation = bool(re.search(
-        r"\b(?:same\s+(?:fault|issue)\s+(?:has\s+)?not\s+returned|"
-        r"(?:fault|issue)\s+(?:has\s+)?not\s+(?:returned|come\s+back)|"
-        r"did\s+not\s+(?:come|return)\s+back|has\s+not\s+recurr(?:ed|ing))\b",
+        r"\b(?:same\s+(?:fault|issue)\s+(?:has|hasn['’]?t|didn['’]?t|doesn['’]?t)?\s*"
+        r"(?:not\s+(?:returned|come\s+back|recur(?:red)?|recurring)|"
+        r"hasn['’]?t\s+(?:returned|come\s+back|recur(?:red)?)|"
+        r"didn['’]?t\s+(?:come\s+back|return|recur)|"
+        r"doesn['’]?t\s+(?:come\s+back|recur)|"
+        r"(?:gone|no longer present)|"
+        r"(?:is|has)\s+gone)\b",
         all_text,
         re.I,
     ))
@@ -513,8 +533,9 @@ def refund_node(state: AgentState) -> dict:
         parsed_amount = float(amount_text)
     except (TypeError, ValueError):
         parsed_amount = None
-    notes = (lookup["order"].get("notes") or "").lower()
-    if parsed_amount is not None and "labour only" in notes:
+    paid_indicator = (lookup["order"].get("paid") or "").strip().lower()
+    paid_is_clean = paid_indicator in {"yes", "y", "true", "paid", "1"}
+    if parsed_amount is not None and paid_is_clean:
         eligible_paid_amount = parsed_amount
 
     excluded_fee_requested = bool(re.search(

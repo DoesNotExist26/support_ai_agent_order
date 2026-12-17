@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 from collections import defaultdict
+import re
 
 from app.config import TODAY
 
@@ -63,6 +64,8 @@ def _detect_zone(address: str) -> Optional[str]:
 def _is_supported(appliance: str, brand: str) -> bool:
     appliance_text = (appliance or "").strip().lower()
     brand_text = (brand or "").strip().lower()
+    if re.search(r"\b(gas|propane|lpg)\b", f"{appliance_text} {brand_text}"):
+        return False
     if appliance_text not in SUPPORTED_APPLIANCES:
         return False
     if any(word in f"{appliance_text} {brand_text}" for word in UNSUPPORTED):
