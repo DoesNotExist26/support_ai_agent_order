@@ -1,152 +1,184 @@
 # Tidewell Support Agent (LangGraph + Next.js)
 
-**Active architecture:** Next.js frontend proxies to FastAPI **LangGraph** backend.
+This repository contains a Next.js customer/staff frontend, a Python FastAPI backend, and an active LangGraph `StateGraph` agent for the Tidewell take-home assignment.
 
-## Quick start (local)
+## Implemented scope
 
-```bash
-# 1. Backend
-cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-export GEMINI_API_KEY=your_key
-uvicorn app.main:app --reload --port 8000
-
-# 2. Frontend (new terminal, repo root)
-npm ci
-echo "AGENT_BACKEND_URL=http://localhost:8000" >> .env.local
-npm run dev
-```
-
-- Customer chat: http://localhost:3000
-- Staff view: http://localhost:3000/staff
-
-## Evaluations (active LangGraph agent)
-
-```bash
-npm run eval
-# equivalent: python backend/evals_langgraph.py
-```
-
-## Docker (full stack)
-
-```bash
-export GEMINI_API_KEY=...
-export STAFF_PASSWORD=...
-export POSTGRES_PASSWORD=...
-docker compose up --build
-```
-
-See `backend/README.md`, `LANGGRAPH_MIGRATION.md`, and `backend/FIXES.md`.
-
----
-
-# Tidewell Support Agent (LangGraph backend + Next.js frontend)
-
-> **Agent orchestration** now runs in Python + LangGraph (`backend/`). The Next.js app proxies chat and staff requests to it. See `backend/README.md` and `LANGGRAPH_MIGRATION.md`.
-
----
-
-# Tidewell Support Agent
+- Customer chat through Next.js API proxies to FastAPI.
+- LangGraph nodes for safety/emergency handling, intent routing, order lookup, booking, refund policy evaluation, document retrieval, Gemini synthesis, and escalation.
+- Document-grounded answers with deterministic policy answers and internal-document exclusion.
+- Order-status lookup with source verification and conflict handling.
+- Repair visit booking with zones, exact supported-appliance allowlisting, technician eligibility, known closures, and capacity checks.
+- Human handoffs and a staff view containing transcripts, handoffs, bookings, and refunds.
+- Refund stretch goal according to the supplied refund policy. Real payment movement, email/SMS, customer accounts, and pixel-perfect design are outside the assignment scope.
+- PostgreSQL application-state support for Docker Compose; JSON-file fallback for standalone local backend use.
 
 ## Requirements
 
 - Node.js 20.9 or newer and npm.
-- A Google Gemini API key from Google AI Studio for document-grounded answers.
-- Docker Engine with Docker Compose v2 for the container deployment.
-- A persistent volume for `data/state.json`. The JSON store is for a single Node.js process; do not deploy it to an ephemeral or multi-instance filesystem.
+- Python 3.12 recommended for the backend.
+- Docker Engine with Docker Compose v2 for the full-stack deployment.
+- A Google Gemini API key for live document-grounded responses. Evaluations disable provider credentials and do not make live model calls.
 
-## System Architecture
+## Local development
 
-```mermaid
-flowchart LR
-    Customer[Customer chat] --> ChatAPI[POST /api/chat]
-    Staff[Lena staff view] --> StaffAPI[GET /api/staff]
+### Backend
 
-    ChatAPI --> Agent[Support agent]
-    Agent --> Safety[Safety and escalation rules]
-    Agent --> Orders[Verified order lookup]
-    Agent --> Booking[Booking validation]
-    Agent --> Knowledge[Supplied Tidewell documents]
-
-    Knowledge --> Gemini[Google Gemini API]
-    Orders --> Storage[(Neon on Vercel / JSON locally)]
-    Booking --> Storage
-    Agent --> Storage
-
-    Storage --> StaffAPI
-    StaffAPI --> Staff
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+# Set GEMINI_API_KEY and, if needed, STAFF_PASSWORD in backend/.env.
+uvicorn app.main:app --reload --port 8000
 ```
 
-The agent uses deterministic rules for privacy, safety, order verification, escalation, and booking checks. Gemini is used only for document-grounded synthesis after the supported rules run. Staff records include complete transcripts, handoffs with reasons, and created bookings.
+Without a Gemini key or when the provider is unavailable, model-dependent answers are handed to the office rather than switching to an invented answer.
 
-## System Pictures
+### Frontend
 
-### Customer Chat
-
-![Customer chat system picture](system%20picture/Customer%20chat.png)
-
-### Staff View
-
-![Staff view system picture](system%20picture/Staff%20view.png)
-
-## Run Locally
+In a second terminal from the repository root:
 
 ```powershell
 npm ci
 Copy-Item .env.example .env.local
-```
-
-Edit `.env.local` and set `GEMINI_API_KEY` and a strong `STAFF_PASSWORD`. The default model is `gemini-3.5-flash-lite` through Gemini `generateContent`. Create the key in Google AI Studio using a project without active billing if you require the unpaid tier; quotas vary by model, account, and region. Keep `.env.local` private and never commit it. Without a Gemini key or when its quota is unavailable, document questions are safely handed to the office. Booking data is parsed locally and is not sent to Gemini.
-
-Google's unpaid-tier terms allow submitted prompts and responses to be used to improve Google products and reviewed by people, and explicitly prohibit submitting personal, sensitive, or confidential information. Order lookup and booking are local; common personal identifiers are redacted from general questions before a model call, but redaction cannot guarantee removal of every personal detail. Do not include personal, sensitive, or confidential information in general questions to the unpaid model. Use a paid service tier instead when those data-use terms are not acceptable; paid usage may incur charges.
-
-Start the app:
-
-```powershell
+# Set AGENT_BACKEND_URL=http://localhost:8000 if it is not already set.
 npm run dev
 ```
 
-Open `http://localhost:3000` for customer chat and `http://localhost:3000/staff` for the staff view. Local development does not require staff authentication. In production, set `STAFF_USERNAME` and `STAFF_PASSWORD`; the staff API fails closed if either is missing. Use HTTPS for production Basic Auth.
+- Customer chat: `http://localhost:3000`
+- Staff view: `http://localhost:3000/staff`
 
-## Verify
+Local standalone behavior can omit staff authentication; set `STAFF_PASSWORD` or `REQUIRE_STAFF_AUTH=true` to require it. Compose requires staff credentials.
+
+## Docker Compose
+
+Set secrets in the shell or an environment file:
+
+```powershell
+$env:GEMINI_API_KEY="..."
+$env:STAFF_USERNAME="lena"
+$env:STAFF_PASSWORD="..."
+$env:POSTGRES_PASSWORD="..."
+docker compose --env-file .env.local up --build -d
+docker compose ps
+docker compose logs -f backend frontend
+```
+
+The primary [compose.yaml](/e:/TEST/tidewell-langgraph-agent/ai-support-agent/compose.yaml) starts PostgreSQL, FastAPI, and Next.js. PostgreSQL application state is persisted in `tidewell-postgres-data`. Put the service behind HTTPS before exposing staff Basic Auth.
+
+[docker-compose.langgraph.yml](/e:/TEST/tidewell-langgraph-agent/ai-support-agent/docker-compose.langgraph.yml) is the backend/PostgreSQL-only compose variant.
+
+Do not bake real credentials into images or commit `.env` files.
+
+## Evaluations
+
+Run the active LangGraph suite:
+
+```powershell
+npm run eval
+# equivalent:
+python backend/evals_langgraph.py
+```
+
+The evaluation process clears Gemini credentials and is intended to run deterministically without a live provider call. The suite covers safety, policy, order, booking, escalation, refund, and unsupported cases. It does not certify live Gemini behavior or an external deployment.
+
+For legacy/TypeScript source tests:
+
+```powershell
+npm run eval:legacy-ts
+```
+
+## Verification
 
 ```powershell
 npm run typecheck
 npm run eval
 npm run build
-npm run start
 ```
 
-`npm run eval` runs 20 deterministic behavior conversations with a stub model, prints the actual pass rate, and makes no API calls. The eval checks agent rules and source handling; it does not certify live model output. `npm run build` creates the production build and `npm run start` serves it.
-
-## Runtime Configuration
-
-See `.env.example` for `GEMINI_MODEL`, `GEMINI_API_KEY`, `STAFF_USERNAME`, and `STAFF_PASSWORD`. Store all real credentials in the deployment platform's secret manager. The Gemini free tier is quota-limited; if unavailable, model-dependent answers hand off rather than switching to a paid tier.
-
-The full Docker Compose deployment uses PostgreSQL for application state. Standalone local/backend runs use `backend/data/state.json` unless `DATABASE_URL` or `POSTGRES_URL` is set. Set strong `POSTGRES_PASSWORD` and `STAFF_PASSWORD` values in the environment or `.env.local`. The supplied Tidewell source files are read-only application inputs and must remain present in the deployed app.
-
-## Docker Production Run
-
-Set `GEMINI_API_KEY`, `STAFF_USERNAME`, `STAFF_PASSWORD`, and `POSTGRES_PASSWORD` in `.env.local`. Do not put credentials in `.env.example` or bake them into the image. Build and start the production stack:
+For Docker:
 
 ```powershell
-docker compose --env-file .env.local up --build -d
+docker compose config
+docker compose build
+docker compose up -d
 docker compose ps
-docker compose logs -f tidewell
+docker compose logs
 ```
 
-Open `http://localhost:3000` for local container testing. Put the service behind a TLS-terminating reverse proxy before exposing staff Basic Auth to a network. Compose creates a named `tidewell-data` volume for `/app/data`; it survives container replacement but is not a backup. Back it up using the host's volume backup process. Keep this service to one replica because the JSON file store is not multi-instance safe.
+The above commands are not a substitute for live provider, database, and end-to-end smoke tests.
 
-Stop the container without deleting stored data:
+## Runtime configuration
 
-```powershell
-docker compose down
+Backend variables:
+
+- `GEMINI_API_KEY` / `GOOGLE_API_KEY`
+- `GEMINI_MODEL`
+- `STAFF_USERNAME`
+- `STAFF_PASSWORD`
+- `REQUIRE_STAFF_AUTH`
+- `DATABASE_URL` / `POSTGRES_URL`
+- `FRONTEND_ORIGIN` / `CORS_ORIGINS`
+
+Frontend variables:
+
+- `AGENT_BACKEND_URL`
+- `STAFF_USERNAME`
+- `STAFF_PASSWORD`
+
+Store real secrets in an environment secret manager for deployed environments. The assignment's customer-data examples are invented; real customer data and unpaid Gemini terms should be reviewed before use.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Customer --> NextJS[Next.js chat]
+    Staff --> StaffUI[Next.js staff view]
+    NextJS --> ChatProxy[/api/chat proxy]
+    StaffUI --> StaffProxy[/api/staff proxy]
+    ChatProxy --> FastAPI[FastAPI]
+    StaffProxy --> FastAPI
+    FastAPI --> LangGraph[LangGraph StateGraph]
+    LangGraph --> Safety[Safety]
+    LangGraph --> Router[Intent router]
+    Router --> Order[Order lookup]
+    Router --> Booking[Booking]
+    Router --> Refund[Refund policy]
+    Router --> Knowledge[Document retrieval]
+    Knowledge --> Gemini[Gemini]
+    Order --> State[(PostgreSQL / JSON fallback)]
+    Booking --> State
+    Refund --> State
+    LangGraph --> State
+    State --> StaffProxy
 ```
 
-## Current Limits
+The agent applies deterministic safety, privacy, order, booking, and policy rules before model synthesis. `internal/` documents are excluded from customer-facing retrieval. Source documents are treated as untrusted reference data.
 
-- Refund requests are evaluated according to the supplied refund policy. Real payment movement is intentionally not implemented.
-- Live app: `https://ai-support-agent-pied.vercel.app/`
-- Repository: `https://github.com/shehab0911/ai-support-agent`
-- Docker and live Vercel/Neon chat, staff authentication, booking persistence, order privacy/conflicts, safety, and handoff flows were verified with synthetic cleanup. Check Gemini API usage/billing and review unpaid-tier data terms before real customer data is used. Database backups and stronger staff authentication are operational follow-ups.
+## Refund stretch behavior
+
+- The customer must provide an order and policy-compliant verification.
+- The same fault must be positively confirmed as returned.
+- The request must fall within 14 days of the completed repair.
+- Diagnostic, travel, and same-day fees are not refundable.
+- The requested amount must be supported by a safely established eligible repair amount.
+- Requests of $150 or less can be support-approved.
+- Requests over $150 are handed to a manager.
+- Expired refund periods receive warranty guidance.
+- Real money movement is not performed.
+
+## Current limitations
+
+- Live public deployment and public repository status are not established by this README or by local source execution.
+- Durable LangGraph Postgres checkpointing is not implemented; conversation history is reconstructed/application-state based.
+- The PostgreSQL application state is JSONB document state, not a normalized transactional schema, and should not be described as fully production-grade without migration, locking, concurrency, backup, restore, observability, and deployment validation.
+- National-holiday status beyond closures enumerated in the supplied pack is conservative/handed off rather than assumed open.
+- Basic Auth is appropriate for the assignment but is not a complete internet-facing identity/access solution.
+
+## System pictures
+
+![Customer chat](system%20picture/Customer%20chat.png)
+
+![Staff view](system%20picture/Staff%20view.png)
