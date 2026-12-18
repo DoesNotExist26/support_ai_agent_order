@@ -9,6 +9,19 @@ const BACKEND_URL =
   process.env.NEXT_PUBLIC_AGENT_BACKEND_URL ||
   "http://localhost:8000";
 
+function isLocalBackendUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.hostname === "localhost" ||
+      parsed.hostname === "127.0.0.1" ||
+      parsed.hostname === "::1"
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
   let payload: unknown;
   try {
@@ -31,6 +44,14 @@ export async function POST(request: Request): Promise<Response> {
   }
   if (message.length > 4000) {
     return Response.json({ error: "Message is too long." }, { status: 413 });
+  }
+
+  if (process.env.NODE_ENV === "production" && isLocalBackendUrl(BACKEND_URL)) {
+    console.error("AGENT_BACKEND_URL must point to a public HTTPS backend URL in production.");
+    return Response.json(
+      { error: "The support backend is not configured for this deployment." },
+      { status: 503 },
+    );
   }
 
   try {

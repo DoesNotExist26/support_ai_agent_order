@@ -31,7 +31,15 @@ export default function ChatPage() {
         body: JSON.stringify({ conversationId, message: text }),
       });
       const result: unknown = await response.json();
-      if (!response.ok || typeof result !== "object" || result === null ||
+      if (!response.ok) {
+        const apiError =
+          typeof result === "object" && result !== null &&
+          typeof (result as Record<string, unknown>).error === "string"
+            ? (result as Record<string, string>).error
+            : "Chat request failed.";
+        throw new Error(apiError);
+      }
+      if (typeof result !== "object" || result === null ||
         typeof (result as Record<string, unknown>).reply !== "string" ||
         typeof (result as Record<string, unknown>).conversationId !== "string") {
         throw new Error("Chat request failed.");
@@ -39,8 +47,12 @@ export default function ChatPage() {
       const data = result as { conversationId: string; reply: string };
       setConversationId(data.conversationId);
       setMessages((current) => [...current, { speaker: "assistant", text: data.reply }]);
-    } catch {
-      setError("Your message could not be sent. Please try again.");
+    } catch (caught) {
+      setError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "Your message could not be sent. Please try again.",
+      );
     } finally {
       setBusy(false);
     }
