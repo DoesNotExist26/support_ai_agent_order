@@ -26,16 +26,16 @@ def _route_after_safety(state: AgentState) -> Literal["router", "escalate", "end
     return "router"
 
 
-def _route_after_router(state: AgentState) -> Literal["order", "booking", "refund", "knowledge", "escalate"]:
+def _route_after_router(state: AgentState) -> Literal["order", "booking_action", "refund_action", "knowledge", "escalate"]:
     intent = state.get("intent") or "general"
     if intent == "escalate":
         return "escalate"
     if intent == "order":
         return "order"
     if intent == "booking":
-        return "booking"
+        return "booking_action"
     if intent == "refund":
-        return "refund"
+        return "refund_action"
     return "knowledge"
 
 
@@ -53,8 +53,8 @@ def build_graph(checkpointer=None):
     graph.add_node("safety", safety_node)
     graph.add_node("router", router_node)
     graph.add_node("order", order_node)
-    graph.add_node("booking", booking_node)
-    graph.add_node("refund", refund_node)
+    graph.add_node("booking_action", booking_node)
+    graph.add_node("refund_action", refund_node)
     graph.add_node("knowledge", knowledge_node)
     graph.add_node("respond", response_node)
     graph.add_node("escalate", escalate_node)
@@ -68,8 +68,8 @@ def build_graph(checkpointer=None):
     })
     graph.add_conditional_edges("router", _route_after_router, {
         "order": "order",
-        "booking": "booking",
-        "refund": "refund",
+        "booking_action": "booking_action",
+        "refund_action": "refund_action",
         "knowledge": "knowledge",
         "escalate": "escalate",
     })
@@ -77,11 +77,11 @@ def build_graph(checkpointer=None):
         "escalate": "escalate",
         "end": END,
     })
-    graph.add_conditional_edges("booking", _route_after_domain, {
+    graph.add_conditional_edges("booking_action", _route_after_domain, {
         "escalate": "escalate",
         "end": END,
     })
-    graph.add_conditional_edges("refund", _route_after_domain, {
+    graph.add_conditional_edges("refund_action", _route_after_domain, {
         "escalate": "escalate",
         "end": END,
     })
