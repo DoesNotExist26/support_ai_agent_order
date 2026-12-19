@@ -15,9 +15,22 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
 STAFF_USERNAME = os.getenv("STAFF_USERNAME", "lena")
 STAFF_PASSWORD = os.getenv("STAFF_PASSWORD", "")
 
-# Optional – when set, production deployments can switch to Postgres later.
-# Current backend uses JSON file persistence (single-instance only).
-DATABASE_URL = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL")
+# PostgreSQL URL supported by common Vercel/Neon integrations.
+DATABASE_URL = next(
+    (
+        os.getenv(name)
+        for name in (
+            "DATABASE_URL",
+            "POSTGRES_URL",
+            "POSTGRES_PRISMA_URL",
+            "POSTGRES_URL_NON_POOLING",
+            "NEON_DATABASE_URL",
+            "NEON_POSTGRES_URL",
+        )
+        if os.getenv(name)
+    ),
+    None,
+)
 
 TODAY = "2026-12-01"
 

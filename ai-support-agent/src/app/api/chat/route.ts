@@ -5,9 +5,9 @@
 export const runtime = "nodejs";
 
 const BACKEND_URL =
-  process.env.AGENT_BACKEND_URL ||
-  process.env.NEXT_PUBLIC_AGENT_BACKEND_URL ||
-  "http://localhost:8000";
+  (process.env.AGENT_BACKEND_URL ||
+    process.env.NEXT_PUBLIC_AGENT_BACKEND_URL ||
+    "http://localhost:8000").replace(/\/+$/, "");
 
 function isLocalBackendUrl(url: string): boolean {
   try {

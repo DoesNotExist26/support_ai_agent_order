@@ -8,13 +8,32 @@ from datetime import datetime, timezone
 
 from app.config import DATA_DIR
 
-STORE_PATH = Path(DATA_DIR) / "state.json"
+#STORE_PATH = Path(DATA_DIR) / "state.json"
+STORE_PATH = Path("/temp") / "state.json"
 _lock = threading.RLock()
-DATABASE_URL = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL")
+DATABASE_URL = next(
+    (
+        os.getenv(name)
+        for name in (
+            "DATABASE_URL",
+            "POSTGRES_URL",
+            "POSTGRES_PRISMA_URL",
+            "POSTGRES_URL_NON_POOLING",
+            "NEON_DATABASE_URL",
+            "NEON_POSTGRES_URL",
+        )
+        if os.getenv(name)
+    ),
+    None,
+)
 
 
 def _postgres() -> bool:
     return bool(DATABASE_URL)
+
+
+def _is_vercel() -> bool:
+    return os.getenv("VERCEL") == "1" or bool(os.getenv("VERCEL_ENV"))
 
 
 def _postgres_connect():
@@ -58,6 +77,10 @@ def _empty() -> dict:
 
 
 def load() -> dict:
+    if _is_vercel() and not _postgres():
+        raise RuntimeError(
+            "Serverless persistence requires DATABASE_URL or a supported PostgreSQL environment variable."
+        )
     if _postgres():
         with _postgres_connect() as conn:
             with conn.cursor() as cur:
@@ -99,6 +122,10 @@ def load() -> dict:
 
 
 def save(state: dict) -> None:
+    if _is_vercel() and not _postgres():
+        raise RuntimeError(
+            "Serverless persistence requires DATABASE_URL or a supported PostgreSQL environment variable."
+        )
     if _postgres():
         with _postgres_connect() as conn:
             with conn.cursor() as cur:
