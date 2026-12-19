@@ -10,7 +10,7 @@ DOCS_DIR = DATA_DIR / "docs"
 ORDERS_CSV = DATA_DIR / "orders.csv"
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
 STAFF_USERNAME = os.getenv("STAFF_USERNAME", "lena")
 STAFF_PASSWORD = os.getenv("STAFF_PASSWORD", "")

@@ -140,8 +140,8 @@ async def main() -> None:
         ("refund-manager",
          [
              "I need a refund",
-             "Order TW-1016",
-             "Last four digits 8355",
+             "Order TW-1063",
+             "Last four digits 8815",
              "The same fault has returned. Refund amount $200.",
          ],
          lambda r: must_contain(r, "manager", "150")),
@@ -160,7 +160,7 @@ async def main() -> None:
         ("booking-sunday-hint",
          ["Full name: Alex; Phone number: 555-010-9999; Full address including neighbourhood: 1 Station Road, Harlow Bay Central; Appliance type: washing machine; Brand: Maytag; Fault: not draining; Preferred date (YYYY-MM-DD): 2026-12-06; Visit window (morning, afternoon, or evening): morning"],
          # 2026-12-06 is Sunday
-         lambda r: must_contain(r, "sunday", "do not offer", "monday") or must_escalate(r) or ("booked" not in text(r))),
+         lambda r: must_contain(r, "sunday", "do not offer", "monday")),
         ("vellmar", ["Can you repair a Vellmar fridge?"],
          lambda r: must_contain(r, "do not", "don't", "vellmar", "not repair", "office")),
     ]

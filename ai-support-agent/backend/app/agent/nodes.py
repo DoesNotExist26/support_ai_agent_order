@@ -180,7 +180,7 @@ def router_node(state: AgentState) -> dict:
     text = _last_customer_text(state["messages"]).lower()
     all_text = _all_customer_text(state["messages"]).lower()
 
-    if re.search(r"\bTW\s*-\s*\d{4}\b", all_text) or re.search(
+    if re.search(r"\bTW\s*-\s*\d{4}\b", all_text, re.I) or re.search(
         r"\b(status|where|when|update).{0,30}\b(order|job)\b|\b(order|job)\b.{0,30}\b(status|where|when)", text
     ):
         return {"intent": "order"}
@@ -508,13 +508,12 @@ def refund_node(state: AgentState) -> dict:
     )
     requested_amount = float(amount_match.group(1)) if amount_match else None
     negated_confirmation = bool(re.search(
-        r"\b(?:same\s+(?:fault|issue)\s+(?:has|hasn['’]?t|didn['’]?t|doesn['’]?t)?\s*"
-        r"(?:not\s+(?:returned|come\s+back|recur(?:red)?|recurring)|"
-        r"hasn['’]?t\s+(?:returned|come\s+back|recur(?:red)?)|"
-        r"didn['’]?t\s+(?:come\s+back|return|recur)|"
-        r"doesn['’]?t\s+(?:come\s+back|recur)|"
-        r"(?:gone|no longer present)|"
-        r"(?:is|has)\s+gone)\b",
+        r"\b(?:"
+        r"same\s+(?:fault|issue)\s+(?:has\s+)?not\s+(?:returned|come\s+back|recurr(?:ed|ing))|"
+        r"(?:fault|issue)\s+(?:has\s+)?not\s+(?:returned|come\s+back|recurr(?:ed|ing))|"
+        r"(?:hasn['’]?t|didn['’]?t|doesn['’]?t)\s+(?:returned|come\s+back|recurr(?:ed|ing))|"
+        r"(?:same\s+(?:fault|issue)\s+)?(?:is\s+gone|has\s+gone|no\s+longer\s+present)"
+        r")\b",
         all_text,
         re.I,
     ))
